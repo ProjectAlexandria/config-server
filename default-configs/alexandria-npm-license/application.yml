@@ -2,7 +2,7 @@ camunda.bpm.client:
   max-tasks: 1
   lock-duration: 600000
   subscriptions:
-    npm-license:
+    npm-license-analysis:
       process-definition-key: ${alexandria.process-definition-key}
       include-extension-properties: false
       variable-names: npm_project_path
