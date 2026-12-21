@@ -1,3 +1,10 @@
+# Operaton engine (camunda-config-server-ready). The legacy camunda.bpm block is kept
+# so engine images that still run Camunda 7 keep working until they are replaced.
+operaton.bpm:
+  admin-user:
+    id: demo
+    password: demo
+    firstName: Demo
 camunda.bpm:
   admin-user:
     id: demo
