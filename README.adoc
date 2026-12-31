@@ -1,0 +1,59 @@
+= config-server
+
+Spring Cloud Config server (native profile) for all Alexandria services. It also holds the default
+workflow definition. Boot 4.2.x, Kotlin, Java 25.
+
+== What it serves
+
+The server reads `/config` (a volume). At container start `default-configs/` is copied there **without overwriting
+existing files** (`cp -nr`), so edits in the volume survive image upgrades and new defaults do not reach an existing volume.
+
+----
+default-configs/
+├── general/application.yml          # datasource, alexandria.sharedfolder, camunda-endpoint, process-definition-key, ddl-auto
+├── camunda/application.yml          # engine admin user
+├── camunda/alexandria-default.bpmn  # the analysis process (example.bpmn = sample)
+└── alexandria-<service>/application.yml   # topic subscriptions, initiator sources
+----
+
+Search locations: `general`, `{application}`, `{application}/{profile}`, `{application}/{profile}/{label}`. Service names are `alexandria-<service>`.
+
+== Configuration keys (shared, `general/application.yml`)
+
+[cols="2,3"]
+|===
+|Key|Meaning
+|`spring.datasource.url / username / password`|shared PostgreSQL (`jdbc:postgresql://db:5432/postgres`). The password in the default file is a placeholder; it must equal `POSTGRES_PASSWORD` of the deployment.
+|`spring.jpa.hibernate.ddl-auto`|`update`: services create/extend their tables themselves
+|`alexandria.sharedfolder`|`/alexandriadata`
+|`alexandria.camunda-endpoint`|`http://workflow-engine:8080/engine-rest/`
+|`alexandria.process-definition-key`|`alexandria-default`, overridable per service
+|`camunda.bpm.client.base-url`|engine REST endpoint for workers
+|===
+
+Server config (`src/main/resources/application.yml`): `base.search.path` (default `file:/config`), profile `native`.
+
+== Topics
+
+None. The BPMN in `camunda/alexandria-default.bpmn` binds the topics of all workers, see the
+https://github.com/ProjectAlexandria/monorepo-workspace/tree/main/docs/architecture.md[architecture overview]. Change topic names here and in the worker together.
+
+== Build, run, test
+
+Needs JDK 25 (the Maven wrapper is included; it is not committed as executable, so call it with `sh`).
+
+[source,bash]
+----
+sh ./mvnw -B -ntp verify        # build and run the tests
+docker build -t config-server .   # container image (multi-stage build)
+SPRING_CLOUD_CONFIG_URI=http://localhost:8080 SPRING_PROFILES_ACTIVE=config-server \
+  java -jar target/config-server-*.jar     # run against a config-server
+----
+
+In production the service runs from docker-compose, see the https://github.com/ProjectAlexandria/monorepo-workspace/tree/main/docs/run-guide.md[run guide]. Configuration comes from the
+config-server (`SPRING_CLOUD_CONFIG_URI`, profile `config-server`); without that profile the service starts
+without remote config.
+
+Tests: `ConfigServerApplicationTests` (context load).
+
+The container exposes port 8080 with a health check on `/actuator/health`.
